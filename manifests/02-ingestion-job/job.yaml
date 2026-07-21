@@ -1,0 +1,42 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: ingest-runbooks
+  namespace: project1
+  labels:
+    app: ingest-runbooks
+spec:
+  backoffLimit: 3
+  activeDeadlineSeconds: 300
+  template:
+    metadata:
+      labels:
+        app: ingest-runbooks
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: ingest-runbooks
+          image: runbooks-ingest:v1
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: QDRANT_HOST
+              value: qdrant
+            - name: QDRANT_PORT
+              value: "6333"
+            - name: DOCS_DIR
+              value: /app/docs
+          resources:
+            requests:
+              cpu: 250m
+              memory: 512Mi
+            limits:
+              cpu: 1000m
+              memory: 1Gi
+          volumeMounts:
+            - name: runbook-docs
+              mountPath: /app/docs
+              readOnly: true
+      volumes:
+        - name: runbook-docs
+          configMap:
+            name: runbook-docs
