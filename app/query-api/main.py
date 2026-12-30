@@ -38,7 +38,12 @@ generation_slots = threading.BoundedSemaphore(MAX_CONCURRENT_GENERATIONS)
 
 app = FastAPI()
 model = SentenceTransformer("all-MiniLM-L6-v2")
-qdrant = QdrantClient(host=QDRANT_HOST, port=QDRANT_PORT)
+qdrant = QdrantClient(
+    host=QDRANT_HOST,
+    port=QDRANT_PORT,
+    api_key=os.environ.get("QDRANT_API_KEY"),
+    https=False,
+)
 
 
 class QueryRequest(BaseModel):

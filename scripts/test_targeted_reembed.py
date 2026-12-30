@@ -17,6 +17,7 @@ Asserts:
     made it into the database.
 """
 
+import os
 import sys
 from pathlib import Path
 
@@ -88,7 +89,9 @@ def main():
                 print(f"FAIL: {p}")
             ok = False
 
-        client = QdrantClient(host="localhost", port=6333)
+        client = QdrantClient(
+        host="localhost", port=6333, api_key=os.environ.get("QDRANT_API_KEY"), https=False
+    )
         pts = client.retrieve(
             collection_name=COLLECTION, ids=[marker_point_id], with_payload=True
         )

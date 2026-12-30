@@ -17,9 +17,27 @@ spec:
       labels:
         app: qdrant
     spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: qdrant
-          image: qdrant/qdrant:v1.18.3
+          image: qdrant/qdrant:v1.18.3-unprivileged
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          env:
+            - name: QDRANT__SERVICE__API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: qdrant-api-key
+                  key: api-key
           ports:
             - name: rest
               containerPort: 6333

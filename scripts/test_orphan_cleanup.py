@@ -13,6 +13,7 @@ phase2.md Test 6, step 15) so a failed run doesn't silently restore state
 before it's been inspected.
 """
 
+import os
 import sys
 from pathlib import Path
 
@@ -32,7 +33,9 @@ ORPHANED_CHUNK_INDEX = 13
 
 
 def main():
-    client = QdrantClient(host="localhost", port=6333)
+    client = QdrantClient(
+        host="localhost", port=6333, api_key=os.environ.get("QDRANT_API_KEY"), https=False
+    )
 
     before = client.get_collection(COLLECTION).points_count
     print(f"points_count before: {before}")

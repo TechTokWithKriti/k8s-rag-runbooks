@@ -8,6 +8,7 @@ stand (no edits made by this script) and asserts:
     IDs happen to collide.
 """
 
+import os
 import sys
 from pathlib import Path
 
@@ -20,7 +21,9 @@ COLLECTION = "runbooks"
 
 
 def main():
-    client = QdrantClient(host="localhost", port=6333)
+    client = QdrantClient(
+        host="localhost", port=6333, api_key=os.environ.get("QDRANT_API_KEY"), https=False
+    )
 
     before = client.get_collection(COLLECTION).points_count
     print(f"points_count before: {before}")

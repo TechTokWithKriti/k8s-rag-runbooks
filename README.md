@@ -15,6 +15,9 @@ No external APIs or API keys.
 - **Locked-down serving.** The API and model server run as non-root with no
   added privileges or cluster token, stay internal to the cluster, and only the
   API may call the model (needs a network plugin that enforces NetworkPolicy).
+- **Protected datastore.** Qdrant requires an API key held in a Kubernetes
+  Secret, and only the query API and ingestion Job may reach it. All workloads
+  run as non-root.
 - **Persistent vector search.** Qdrant with a persistent volume, so indexed
   data survives pod restarts.
 - **Run-to-completion ingestion.** A Kubernetes `Job` loads every Markdown file
@@ -46,6 +49,8 @@ minikube start --memory=8192 --cni=calico
 kubectl config use-context minikube
 
 kubectl apply -f manifests/00-namespace.yaml
+kubectl create secret generic qdrant-api-key -n project1 \
+  --from-literal=api-key="$(openssl rand -hex 32)"
 kubectl apply -f manifests/01-datastore/
 kubectl wait --for=condition=Ready pod -l app=qdrant -n project1 --timeout=120s
 
@@ -85,7 +90,9 @@ runbook set, so adapt them to your own documents.
 
 ```bash
 python3 -m venv .venv && source .venv/bin/activate
-pip install qdrant-client==1.12.1 sentence-transformers==3.3.1
+pip install qdrant-client==1.12.1 sentence-transformers==5.6.0
+export QDRANT_API_KEY="$(kubectl get secret qdrant-api-key -n project1 \
+  -o jsonpath='{.data.api-key}' | base64 -d)"
 kubectl port-forward -n project1 svc/qdrant 6333:6333   # in another terminal
 python scripts/test_cross_doc_retrieval.py
 pip install requests==2.34.2

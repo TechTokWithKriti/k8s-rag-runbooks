@@ -110,7 +110,12 @@ def main():
     print(f"Found {len(doc_paths)} docs under {DOCS_DIR}")
 
     model = SentenceTransformer("all-MiniLM-L6-v2")
-    client = QdrantClient(host=QDRANT_HOST, port=QDRANT_PORT)
+    client = QdrantClient(
+        host=QDRANT_HOST,
+        port=QDRANT_PORT,
+        api_key=os.environ.get("QDRANT_API_KEY"),
+        https=False,
+    )
 
     if not client.collection_exists(COLLECTION):
         client.create_collection(

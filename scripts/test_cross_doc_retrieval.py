@@ -10,6 +10,7 @@ still being right about which document -- and which underlying fact --
 answers the question. See Learnings.md Phase 2 Round 4 for the full
 evaluation of why this doesn't threaten Phase 3 answer quality."""
 
+import os
 import sys
 
 from qdrant_client import QdrantClient
@@ -35,7 +36,9 @@ CASES = [
 
 def main():
     model = SentenceTransformer("all-MiniLM-L6-v2")
-    client = QdrantClient(host="localhost", port=6333)
+    client = QdrantClient(
+        host="localhost", port=6333, api_key=os.environ.get("QDRANT_API_KEY"), https=False
+    )
 
     failures = 0
     for case in CASES:

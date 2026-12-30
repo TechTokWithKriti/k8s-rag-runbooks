@@ -4,6 +4,7 @@ test and the post-restart persistence re-check (same query, same expected
 result = proof the data survived).
 """
 
+import os
 import sys
 
 from qdrant_client import QdrantClient
@@ -16,7 +17,9 @@ EXPECTED_SECTION = "Diagnostic Steps"
 
 def main():
     model = SentenceTransformer("all-MiniLM-L6-v2")
-    client = QdrantClient(host="localhost", port=6333)
+    client = QdrantClient(
+        host="localhost", port=6333, api_key=os.environ.get("QDRANT_API_KEY"), https=False
+    )
 
     info = client.get_collection(COLLECTION)
     print(f"points_count in '{COLLECTION}': {info.points_count}")

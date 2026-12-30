@@ -3,6 +3,7 @@ Run locally against a port-forwarded Qdrant (localhost:6333).
 Not the ingestion Job (that's Phase 2) -- this only validates the datastore.
 """
 
+import os
 import sys
 from pathlib import Path
 
@@ -25,7 +26,9 @@ def main():
         print(f"  [{c['chunk_index']}] {c['section_title']} ({len(c['text'])} chars)")
 
     model = SentenceTransformer("all-MiniLM-L6-v2")
-    client = QdrantClient(host="localhost", port=6333)
+    client = QdrantClient(
+        host="localhost", port=6333, api_key=os.environ.get("QDRANT_API_KEY"), https=False
+    )
 
     if not client.collection_exists(COLLECTION):
         client.create_collection(
