@@ -1,11 +1,20 @@
 # k8s-rag-runbooks
 
-A retrieval layer for incident-response runbooks that runs entirely on a local
-Kubernetes cluster. Runbooks are chunked, embedded and stored in a vector
-database, ready for natural-language search. No external APIs or API keys.
+Ask questions about your incident-response runbooks and get answers that cite
+their sources, from a service that runs entirely on a local Kubernetes cluster.
+No external APIs or API keys.
 
 ## Features
 
+- **Grounded, cited answers.** A query API retrieves the most relevant runbook
+  sections and asks a local Llama 3.2 3B to answer from them alone.
+- **Says when it doesn't know.** Weak matches are rejected without calling the
+  model.
+- **Guarded API.** Question length limit, a cap on concurrent generations,
+  prompt delimiting against injection, and no internal details in errors.
+- **Locked-down serving.** The API and model server run as non-root with no
+  added privileges or cluster token, stay internal to the cluster, and only the
+  API may call the model (needs a network plugin that enforces NetworkPolicy).
 - **Persistent vector search.** Qdrant with a persistent volume, so indexed
   data survives pod restarts.
 - **Run-to-completion ingestion.** A Kubernetes `Job` loads every Markdown file
@@ -21,6 +30,9 @@ database, ready for natural-language search. No external APIs or API keys.
 flowchart LR
     DOCS["ConfigMap: runbook-docs"] --> JOB["Job: ingest-runbooks"]
     JOB --> QD["Qdrant (ClusterIP)"]
+    USER["You (port-forward)"] --> API["query-api (ClusterIP)"]
+    API --> QD
+    API --> OL["Ollama (ClusterIP)"]
     QD --> PVC[("PersistentVolumeClaim")]
 ```
 
@@ -30,7 +42,7 @@ You need Docker, minikube and kubectl. Put your own Markdown runbooks in
 `docs/runbooks/`; they are not included in this repository.
 
 ```bash
-minikube start --memory=8192
+minikube start --memory=8192 --cni=calico
 kubectl config use-context minikube
 
 kubectl apply -f manifests/00-namespace.yaml
@@ -41,7 +53,29 @@ minikube image build -t runbooks-ingest:v1 -f app/ingestion/Dockerfile .
 kubectl create configmap runbook-docs --from-file=docs/runbooks/ -n project1
 kubectl apply -f manifests/02-ingestion-job/job.yaml
 kubectl wait --for=condition=complete job/ingest-runbooks -n project1 --timeout=300s
+
+kubectl apply -f manifests/03-query-api/ollama-pvc.yaml \
+  -f manifests/03-query-api/ollama-deployment.yaml \
+  -f manifests/03-query-api/ollama-service.yaml \
+  -f manifests/03-query-api/networkpolicy.yaml
+kubectl wait --for=condition=Ready pod -l app=ollama -n project1 --timeout=180s
+kubectl exec deploy/ollama -n project1 -- ollama pull llama3.2:3b   # ~2 GB, once
+
+minikube image build -t query-api:v1 -f app/query-api/Dockerfile .
+kubectl apply -f manifests/03-query-api/api-deployment.yaml \
+  -f manifests/03-query-api/api-service.yaml
+kubectl wait --for=condition=Ready pod -l app=query-api -n project1 --timeout=180s
 ```
+
+## Ask a question
+
+```bash
+kubectl port-forward -n project1 svc/query-api 8000:8000   # in another terminal
+curl -s http://127.0.0.1:8000/query -H 'content-type: application/json' \
+  -d '{"question": "Why would a Lambda function be throttled?"}'
+```
+
+The API has no authentication, so keep it internal to the cluster.
 
 ## Test it
 
@@ -54,4 +88,6 @@ python3 -m venv .venv && source .venv/bin/activate
 pip install qdrant-client==1.12.1 sentence-transformers==3.3.1
 kubectl port-forward -n project1 svc/qdrant 6333:6333   # in another terminal
 python scripts/test_cross_doc_retrieval.py
+pip install requests==2.34.2
+python scripts/test_query_api.py http://127.0.0.1:8000
 ```
