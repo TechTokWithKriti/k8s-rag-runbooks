@@ -34,7 +34,7 @@ spec:
               valueFrom:
                 secretKeyRef:
                   name: qdrant-api-key
-                  key: api-key
+                  key: read-only-api-key
             - name: QDRANT_HOST
               value: qdrant
             - name: QDRANT_PORT

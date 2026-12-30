@@ -8,6 +8,7 @@ answers to out-of-corpus questions.
 
 import logging
 import os
+import re
 import threading
 
 import requests
@@ -59,9 +60,17 @@ SYSTEM_PROMPT = (
 )
 
 
+def escape_delimiters(text: str) -> str:
+    """Stop retrieved text from opening or closing the prompt's tags, while
+    leaving placeholders such as <instance-id> readable."""
+    return re.sub(r"<(?=\s*/?\s*(context|question)\b)", "&lt;", text, flags=re.I)
+
+
 def build_user_message(question: str, chunks: list[dict]) -> str:
     context = "\n\n".join(
-        f"[{i + 1}] (source: {c['source_doc']}, section: {c['section_title']})\n{c['text']}"
+        escape_delimiters(
+            f"[{i + 1}] (source: {c['source_doc']}, section: {c['section_title']})\n{c['text']}"
+        )
         for i, c in enumerate(chunks)
     )
     # Strip angle brackets so a caller cannot close the tag early.

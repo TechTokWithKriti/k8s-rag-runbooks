@@ -1,0 +1,13 @@
+# No pod may call the query API. kubectl port-forward and the kubelet health
+# check still work. Add an ingress rule here when an in-cluster client needs it.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: query-api-ingress
+  namespace: project1
+spec:
+  podSelector:
+    matchLabels:
+      app: query-api
+  policyTypes: ["Ingress"]
+  ingress: []

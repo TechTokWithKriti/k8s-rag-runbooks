@@ -38,6 +38,11 @@ spec:
                 secretKeyRef:
                   name: qdrant-api-key
                   key: api-key
+            - name: QDRANT__SERVICE__READ_ONLY_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: qdrant-api-key
+                  key: read-only-api-key
           ports:
             - name: rest
               containerPort: 6333

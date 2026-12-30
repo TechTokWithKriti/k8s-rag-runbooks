@@ -18,6 +18,8 @@ No external APIs or API keys.
 - **Protected datastore.** Qdrant requires an API key held in a Kubernetes
   Secret, and only the query API and ingestion Job may reach it. All workloads
   run as non-root.
+- **Least-privilege access.** The query API holds a read-only key, and no other
+  pod can call it.
 - **Persistent vector search.** Qdrant with a persistent volume, so indexed
   data survives pod restarts.
 - **Run-to-completion ingestion.** A Kubernetes `Job` loads every Markdown file
@@ -39,6 +41,19 @@ flowchart LR
     QD --> PVC[("PersistentVolumeClaim")]
 ```
 
+## Security fixes
+
+- **Non-root containers:** a compromised process gets no root or added privileges.
+- **No cluster token:** workloads cannot call the Kubernetes API.
+- **Internal services only:** nothing is exposed outside the cluster.
+- **Datastore API key:** reading or changing the index requires a key.
+- **Network rules:** each service accepts traffic only from the pods that need it.
+- **Read-only query key:** the query API cannot change or delete indexed runbooks.
+- **Input limits:** long questions and too many concurrent requests are rejected.
+- **Prompt escaping:** question and runbook text cannot break out of their tags.
+- **Safe errors:** internal details are logged, not returned to callers.
+- **Patched dependencies:** libraries with known advisories were upgraded.
+
 ## Run it
 
 You need Docker, minikube and kubectl. Put your own Markdown runbooks in
@@ -50,7 +65,8 @@ kubectl config use-context minikube
 
 kubectl apply -f manifests/00-namespace.yaml
 kubectl create secret generic qdrant-api-key -n project1 \
-  --from-literal=api-key="$(openssl rand -hex 32)"
+  --from-literal=api-key="$(openssl rand -hex 32)" \
+  --from-literal=read-only-api-key="$(openssl rand -hex 32)"
 kubectl apply -f manifests/01-datastore/
 kubectl wait --for=condition=Ready pod -l app=qdrant -n project1 --timeout=120s
 
@@ -68,8 +84,18 @@ kubectl exec deploy/ollama -n project1 -- ollama pull llama3.2:3b   # ~2 GB, onc
 
 minikube image build -t query-api:v1 -f app/query-api/Dockerfile .
 kubectl apply -f manifests/03-query-api/api-deployment.yaml \
-  -f manifests/03-query-api/api-service.yaml
+  -f manifests/03-query-api/api-service.yaml \
+  -f manifests/03-query-api/networkpolicy-query-api.yaml
 kubectl wait --for=condition=Ready pod -l app=query-api -n project1 --timeout=180s
+```
+
+If you created `qdrant-api-key` before it had a `read-only-api-key` entry, add
+one and re-apply the manifests:
+
+```bash
+kubectl patch secret qdrant-api-key -n project1 \
+  -p "{\"stringData\":{\"read-only-api-key\":\"$(openssl rand -hex 32)\"}}"
+kubectl rollout restart deployment/qdrant deployment/query-api -n project1
 ```
 
 ## Ask a question
