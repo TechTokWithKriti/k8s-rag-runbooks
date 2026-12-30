@@ -17,8 +17,10 @@ __pycache__/
 .DS_Store
 
 # Planning / doc files — kept local-only, never committed (per user instruction)
-README.md
 NOTES.md
 Learnings.md
 phase*.md
 docs/
+substack-draft.md
+voice.md
+diagrams/
